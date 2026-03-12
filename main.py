@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QWidget,
     QPushButton,
     QLabel,
+    QDialog,
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
@@ -22,6 +23,48 @@ from PyQt6.QtGui import QFont
 
 DB_NAME = "coffee.sqlite"
 UI_FILE = "main.ui"
+ADD_EDIT_FORM_FILE = "addEditCoffeeForm.ui"
+
+
+class AddEditCoffeeDialog(QDialog):
+    """Диалог для добавления и редактирования записи о кофе."""
+
+    def __init__(self, parent=None, coffee_id=None, coffee_data=None):
+        super().__init__(parent)
+
+        ui_path = os.path.join(os.path.dirname(__file__), ADD_EDIT_FORM_FILE)
+        uic.loadUi(ui_path, self)
+
+        self.coffee_id = coffee_id
+
+        self.saveButton.clicked.connect(self.accept)
+        self.cancelButton.clicked.connect(self.reject)
+
+        if coffee_data:
+            self.load_coffee_data(coffee_data)
+            self.setWindowTitle("✏️ Редактировать кофе")
+        else:
+            self.setWindowTitle("➕ Добавить новый кофе")
+
+    def load_coffee_data(self, data):
+        """Загружает данные кофе в форму."""
+        self.nameEdit.setText(str(data[1]))
+        self.roastCombo.setCurrentText(str(data[2]))
+        self.typeCombo.setCurrentText(str(data[3]))
+        self.tasteEdit.setPlainText(str(data[4]))
+        self.priceEdit.setValue(float(data[5]))
+        self.volumeEdit.setValue(int(data[6]))
+
+    def get_coffee_data(self):
+        """Возвращает введённые данные."""
+        return {
+            "sort_name": self.nameEdit.text(),
+            "roast_degree": self.roastCombo.currentText(),
+            "ground_or_beans": self.typeCombo.currentText(),
+            "taste_description": self.tasteEdit.toPlainText(),
+            "price": self.priceEdit.value(),
+            "package_volume": self.volumeEdit.value(),
+        }
 
 
 class CoffeeApp(QMainWindow):
@@ -35,7 +78,6 @@ class CoffeeApp(QMainWindow):
         self.filtered_rows = []
 
         self.add_search_bar()
-        self.apply_stylesheet()
         self.setup_table()
         self.load_data()
 
@@ -58,72 +100,30 @@ class CoffeeApp(QMainWindow):
         clear_btn.setMaximumWidth(100)
         clear_btn.clicked.connect(lambda: self.search_field.clear())
 
+        add_btn = QPushButton("➕ Добавить")
+        add_btn.setMaximumWidth(120)
+        add_btn.clicked.connect(self.open_add_dialog)
+
+        edit_btn = QPushButton("✏️ Редактировать")
+        edit_btn.setMaximumWidth(130)
+        edit_btn.clicked.connect(self.open_edit_dialog)
+
+        delete_btn = QPushButton("🗑️ Удалить")
+        delete_btn.setMaximumWidth(100)
+        delete_btn.clicked.connect(self.delete_coffee)
+
         search_layout.addWidget(label)
         search_layout.addWidget(self.search_field)
         search_layout.addWidget(clear_btn)
+        search_layout.addWidget(add_btn)
+        search_layout.addWidget(edit_btn)
+        search_layout.addWidget(delete_btn)
 
         main_widget = QWidget()
         main_layout = QVBoxLayout(main_widget)
         main_layout.addWidget(search_widget)
         main_layout.addWidget(self.tableWidget)
         self.setCentralWidget(main_widget)
-
-    def apply_stylesheet(self):
-        stylesheet = """
-            QMainWindow {
-                background-color: #2b2b2b;
-            }
-            QTableWidget {
-                background-color: #353535;
-                alternate-background-color: #2d2d2d;
-                gridline-color: #454545;
-                color: #e0e0e0;
-                border: none;
-            }
-            QTableWidget::item:selected {
-                background-color: #0078d4;
-                color: white;
-            }
-            QHeaderView::section {
-                background-color: #1e1e1e;
-                color: #e0e0e0;
-                padding: 5px;
-                border: none;
-                border-right: 1px solid #454545;
-                border-bottom: 1px solid #454545;
-                font-weight: bold;
-            }
-            QLineEdit {
-                background-color: #454545;
-                color: #e0e0e0;
-                border: 2px solid #0078d4;
-                border-radius: 5px;
-                padding: 5px;
-                font-size: 11px;
-            }
-            QPushButton {
-                background-color: #0078d4;
-                color: white;
-                border: none;
-                border-radius: 5px;
-                padding: 8px 16px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: #1084d7;
-            }
-            QPushButton:pressed {
-                background-color: #005a9e;
-            }
-            QStatusBar {
-                background-color: #1e1e1e;
-                color: #e0e0e0;
-            }
-            QLabel {
-                color: #e0e0e0;
-            }
-        """
-        self.setStyleSheet(stylesheet)
 
     def setup_table(self):
         """Настраивает внешний вид таблицы."""
@@ -235,12 +235,134 @@ class CoffeeApp(QMainWindow):
 
         self.display_table(self.filtered_rows)
 
+    def open_add_dialog(self):
+        """Открывает диалог добавления нового кофе."""
+        dialog = AddEditCoffeeDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            data = dialog.get_coffee_data()
+            self.save_coffee_to_db(data)
+            self.load_data()
+
+    def open_edit_dialog(self):
+        """Открывает диалог редактирования выбранной записи."""
+        current_row = self.tableWidget.currentRow()
+        if current_row < 0:
+            QMessageBox.warning(self, "Предупреждение", "Выберите запись для редактирования!")
+            return
+
+        # Получаем ID кофе из текущей строки
+        coffee_id = int(self.tableWidget.item(current_row, 0).text())
+
+        # Находим полные данные кофе
+        coffee_data = None
+        for row in self.all_rows:
+            if row[0] == coffee_id:
+                coffee_data = row
+                break
+
+        if not coffee_data:
+            QMessageBox.critical(self, "Ошибка", "Не удалось найти данные кофе!")
+            return
+
+        dialog = AddEditCoffeeDialog(self, coffee_id, coffee_data)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            data = dialog.get_coffee_data()
+            self.update_coffee_in_db(coffee_id, data)
+            self.load_data()
+
+    def delete_coffee(self):
+        """Удаляет выбранную запись."""
+        current_row = self.tableWidget.currentRow()
+        if current_row < 0:
+            QMessageBox.warning(self, "Предупреждение", "Выберите запись для удаления!")
+            return
+
+        coffee_id = int(self.tableWidget.item(current_row, 0).text())
+        coffee_name = self.tableWidget.item(current_row, 1).text()
+
+        reply = QMessageBox.question(
+            self,
+            "Подтверждение",
+            f"Вы уверены, что хотите удалить «{coffee_name}»?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+
+        if reply == QMessageBox.StandardButton.Yes:
+            self.delete_coffee_from_db(coffee_id)
+            self.load_data()
+
+    def save_coffee_to_db(self, data):
+        """Сохраняет новую запись в БД."""
+        db_path = os.path.join(os.path.dirname(__file__), DB_NAME)
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO coffee
+                (sort_name, roast_degree, ground_or_beans, taste_description, price, package_volume)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """,
+                (
+                    data["sort_name"],
+                    data["roast_degree"],
+                    data["ground_or_beans"],
+                    data["taste_description"],
+                    data["price"],
+                    data["package_volume"],
+                ),
+            )
+            conn.commit()
+            conn.close()
+            QMessageBox.information(self, "Успешно", "Кофе успешно добавлен!")
+        except sqlite3.Error as e:
+            QMessageBox.critical(self, "Ошибка БД", f"Не удалось добавить кофе:\n{e}")
+
+    def update_coffee_in_db(self, coffee_id, data):
+        """Обновляет запись в БД."""
+        db_path = os.path.join(os.path.dirname(__file__), DB_NAME)
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                UPDATE coffee
+                SET sort_name = ?, roast_degree = ?, ground_or_beans = ?,
+                    taste_description = ?, price = ?, package_volume = ?
+                WHERE id = ?
+            """,
+                (
+                    data["sort_name"],
+                    data["roast_degree"],
+                    data["ground_or_beans"],
+                    data["taste_description"],
+                    data["price"],
+                    data["package_volume"],
+                    coffee_id,
+                ),
+            )
+            conn.commit()
+            conn.close()
+            QMessageBox.information(self, "Успешно", "Кофе успешно обновлён!")
+        except sqlite3.Error as e:
+            QMessageBox.critical(self, "Ошибка БД", f"Не удалось обновить кофе:\n{e}")
+
+    def delete_coffee_from_db(self, coffee_id):
+        """Удаляет запись из БД."""
+        db_path = os.path.join(os.path.dirname(__file__), DB_NAME)
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM coffee WHERE id = ?", (coffee_id,))
+            conn.commit()
+            conn.close()
+            QMessageBox.information(self, "Успешно", "Кофе успешно удалён!")
+        except sqlite3.Error as e:
+            QMessageBox.critical(self, "Ошибка БД", f"Не удалось удалить кофе:\n{e}")
+
 
 def main():
     app = QApplication(sys.argv)
-
-    # Стиль приложения
-    app.setStyle("Fusion")
 
     window = CoffeeApp()
     window.setWindowTitle("☕ Каталог Кофе")
