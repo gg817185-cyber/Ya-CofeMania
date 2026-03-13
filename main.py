@@ -42,9 +42,9 @@ class AddEditCoffeeDialog(QDialog):
 
         if coffee_data:
             self.load_coffee_data(coffee_data)
-            self.setWindowTitle("✏️ Редактировать кофе")
+            self.setWindowTitle("✏️ Изменить")
         else:
-            self.setWindowTitle("➕ Добавить новый кофе")
+            self.setWindowTitle("➕ Добавить")
 
     def load_coffee_data(self, data):
         """Загружает данные кофе в форму."""
@@ -104,7 +104,7 @@ class CoffeeApp(QMainWindow):
         add_btn.setMaximumWidth(120)
         add_btn.clicked.connect(self.open_add_dialog)
 
-        edit_btn = QPushButton("✏️ Редактировать")
+        edit_btn = QPushButton("✏️ Изменить")
         edit_btn.setMaximumWidth(130)
         edit_btn.clicked.connect(self.open_edit_dialog)
 
