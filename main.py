@@ -151,7 +151,7 @@ class CoffeeApp(QMainWindow, Ui_MainWindow):
 
     def load_data(self):
         """Загружает данные из SQLite базы и выводит в таблицу."""
-        db_path = os.path.join(os.path.dirname(__file__), DB_NAME)
+        db_path = os.path.join(os.path.dirname(__file__), "data", DB_NAME)
 
         if not os.path.exists(db_path):
             QMessageBox.critical(
