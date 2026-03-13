@@ -348,12 +348,36 @@ class CoffeeApp(QMainWindow):
             QMessageBox.critical(self, "Ошибка БД", f"Не удалось обновить кофе:\n{e}")
 
     def delete_coffee_from_db(self, coffee_id):
-        """Удаляет запись из БД."""
+        """Удаляет запись из БД и переиндексирует ID."""
         db_path = os.path.join(os.path.dirname(__file__), DB_NAME)
         try:
             conn = sqlite3.connect(db_path)
             cursor = conn.cursor()
+            
+            # Удаляем запись
             cursor.execute("DELETE FROM coffee WHERE id = ?", (coffee_id,))
+            
+            # Переиндексируем ID: все записи после удалённого смещаются на -1
+            cursor.execute(
+                """
+                UPDATE coffee
+                SET id = id - 1
+                WHERE id > ?
+                """,
+                (coffee_id,)
+            )
+            
+            # Обновляем sqlite_sequence для правильной работы AUTOINCREMENT
+            cursor.execute("SELECT MAX(id) FROM coffee")
+            max_id = cursor.fetchone()[0]
+            
+            if max_id is None:
+                # Если таблица пуста, сбрасываем sequence на 0
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name='coffee'")
+            else:
+                # Устанавливаем sequence равным максимальному ID
+                cursor.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'coffee'", (max_id,))
+            
             conn.commit()
             conn.close()
             QMessageBox.information(self, "Успешно", "Кофе успешно удалён!")
