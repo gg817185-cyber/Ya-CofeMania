@@ -19,21 +19,21 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
-
+from ui.main_ui import Ui_MainWindow
+from ui.addEditCoffeeForm_ui import Ui_AddEditCoffeeForm
 
 DB_NAME = "coffee.sqlite"
 UI_FILE = "main.ui"
 ADD_EDIT_FORM_FILE = "addEditCoffeeForm.ui"
 
 
-class AddEditCoffeeDialog(QDialog):
+class AddEditCoffeeDialog(QDialog, Ui_AddEditCoffeeForm):
     """Диалог для добавления и редактирования записи о кофе."""
 
     def __init__(self, parent=None, coffee_id=None, coffee_data=None):
         super().__init__(parent)
 
-        ui_path = os.path.join(os.path.dirname(__file__), ADD_EDIT_FORM_FILE)
-        uic.loadUi(ui_path, self)
+        self.setupUi(self)
 
         self.coffee_id = coffee_id
 
@@ -67,12 +67,12 @@ class AddEditCoffeeDialog(QDialog):
         }
 
 
-class CoffeeApp(QMainWindow):
+class CoffeeApp(QMainWindow, Ui_MainWindow):
     def __init__(self):
         super().__init__()
 
-        ui_path = os.path.join(os.path.dirname(__file__), UI_FILE)
-        uic.loadUi(ui_path, self)
+        self.setupUi(self)
+
 
         self.all_rows = []
         self.filtered_rows = []
